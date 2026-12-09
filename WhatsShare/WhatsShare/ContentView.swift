@@ -12,7 +12,9 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Share a photo to WhatsApp")
                 .font(.headline)
-            Text("Open the intended chat in WhatsApp. Then select one photo in Photos and choose Share → WhatsShare → Open in WhatsApp.")
+            Text("Open the intended chat in WhatsApp. Then select one photo in Photos and choose Share → WhatsApp.")
+            Text("WhatsShare is an unofficial utility by BRITX Studio.")
+                .foregroundStyle(.secondary)
             Text("Review the attachment and choose when to send it in WhatsApp.")
                 .foregroundStyle(.secondary)
         }

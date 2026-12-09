@@ -12,14 +12,12 @@ final class ShareViewController: NSViewController {
 
 private struct SharePanel: View {
     private enum Stage: Equatable {
-        case ready
         case preparing
         case opening
         case failed(String)
 
         var message: String {
             switch self {
-            case .ready: "Review the photo in WhatsApp before sending."
             case .preparing: "Preparing the photo…"
             case .opening: "Opening WhatsApp…"
             case .failed(let message): message
@@ -28,26 +26,43 @@ private struct SharePanel: View {
     }
 
     let context: () -> NSExtensionContext?
-    @State private var stage = Stage.ready
+    @State private var stage = Stage.preparing
+    @State private var hasStarted = false
     @State private var transfer: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Share to WhatsApp").font(.headline)
+            HStack(spacing: 8) {
+                if let icon = Bundle.main.image(forResource: "icon") {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .frame(width: 24, height: 24)
+                        .accessibilityHidden(true)
+                }
+                Text("WhatsApp").font(.headline)
+            }
             Text(stage.message).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: cancel)
                     .keyboardShortcut(.cancelAction)
                     .disabled(stage == .opening)
-                Button("Open in WhatsApp", action: startTransfer)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(transfer != nil)
+                if case .failed = stage {
+                    Button("Try Again", action: startTransfer)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(transfer != nil)
+                }
             }
         }
         .padding(20)
         .frame(width: 360)
         .frame(minHeight: 128)
+        .onAppear {
+            // A view can reappear during one request; never hand off the same photo twice.
+            guard !hasStarted else { return }
+            hasStarted = true
+            startTransfer()
+        }
         .onDisappear { transfer?.cancel() }
     }
 
