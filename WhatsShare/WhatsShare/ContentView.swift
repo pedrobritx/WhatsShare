@@ -9,13 +9,15 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Share a photo to WhatsApp")
+                .font(.headline)
+            Text("Open the intended chat in WhatsApp. Then select one photo in Photos and choose Share → WhatsShare → Open in WhatsApp.")
+            Text("Review the attachment and choose when to send it in WhatsApp.")
+                .foregroundStyle(.secondary)
         }
-        .padding()
+        .frame(width: 300, alignment: .leading)
+        .padding(24)
     }
 }
 

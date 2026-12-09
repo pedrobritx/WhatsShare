@@ -14,6 +14,7 @@
     { "kind": "folder", "path": "WhatsShare", "target-membership": [ "WhatsShare" ] },
     { "kind": "folder", "path": "WhatsShareTests", "target-membership": [ "WhatsShareTests" ] },
     { "kind": "folder", "path": "WhatsShareUITests", "target-membership": [ "WhatsShareUITests" ] },
+    { "kind": "folder", "path": "PhotoTransfer", "target-membership": [ "WhatsShareExtension", "WhatsShareTests" ] },
     {
       "kind": "folder",
       "path": "WhatsShareExtension",
@@ -109,7 +110,6 @@
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "D7VE55S4DR",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "MACOSX_DEPLOYMENT_TARGET": "27.2",
         "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "studio.britx.WhatsShareTests",
         "PRODUCT_NAME": "$(TARGET_NAME)",
@@ -160,6 +160,7 @@
         "resources",
       ],
       "build-settings": {
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
         "CODE_SIGN_STYLE": "Automatic",
         "COMBINE_HIDPI_IMAGES": "YES",
         "CURRENT_PROJECT_VERSION": "1",
@@ -243,7 +244,7 @@
     "GCC_WARN_UNUSED_FUNCTION": "YES",
     "GCC_WARN_UNUSED_VARIABLE": "YES",
     "LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
-    "MACOSX_DEPLOYMENT_TARGET": "27.2",
+    "MACOSX_DEPLOYMENT_TARGET": "15.0",
     "MTL_ENABLE_DEBUG_INFO[config=Debug]": "INCLUDE_SOURCE",
     "MTL_ENABLE_DEBUG_INFO[config=Release]": "NO",
     "MTL_FAST_MATH": "YES",

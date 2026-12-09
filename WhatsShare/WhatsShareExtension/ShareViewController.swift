@@ -1,41 +1,120 @@
-//
-//  ShareViewController.swift
-//  WhatsShareExtension
-//
-//  Created by Pedro Brito on 09/12/26.
-//
+import AppKit
+import SwiftUI
 
-import Cocoa
-
-class ShareViewController: NSViewController {
-
-    override var nibName: NSNib.Name? {
-        return NSNib.Name("ShareViewController")
-    }
-
+final class ShareViewController: NSViewController {
     override func loadView() {
-        super.loadView()
-    
-        // Insert code here to customize the view
-        let item = self.extensionContext!.inputItems[0] as! NSExtensionItem
-        if let attachments = item.attachments {
-            NSLog("Attachments = %@", attachments as NSArray)
-        } else {
-            NSLog("No Attachments")
+        let host = NSHostingView(rootView: SharePanel(context: { [weak self] in self?.extensionContext }))
+        host.frame.size = host.fittingSize
+        preferredContentSize = host.fittingSize
+        view = host
+    }
+}
+
+private struct SharePanel: View {
+    private enum Stage: Equatable {
+        case ready
+        case preparing
+        case opening
+        case failed(String)
+
+        var message: String {
+            switch self {
+            case .ready: "Review the photo in WhatsApp before sending."
+            case .preparing: "Preparing the photo…"
+            case .opening: "Opening WhatsApp…"
+            case .failed(let message): message
+            }
         }
     }
 
-    @IBAction func send(_ sender: AnyObject?) {
-        let outputItem = NSExtensionItem()
-        // Complete implementation by setting the appropriate value on the output item
-    
-        let outputItems = [outputItem]
-        self.extensionContext!.completeRequest(returningItems: outputItems, completionHandler: nil)
-}
+    let context: () -> NSExtensionContext?
+    @State private var stage = Stage.ready
+    @State private var transfer: Task<Void, Never>?
 
-    @IBAction func cancel(_ sender: AnyObject?) {
-        let cancelError = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError, userInfo: nil)
-        self.extensionContext!.cancelRequest(withError: cancelError)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Share to WhatsApp").font(.headline)
+            Text(stage.message).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(stage == .opening)
+                Button("Open in WhatsApp", action: startTransfer)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(transfer != nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 360)
+        .frame(minHeight: 128)
+        .onDisappear { transfer?.cancel() }
     }
 
+    private func startTransfer() {
+        guard transfer == nil, let context = context() else { return }
+        let attachments = context.inputItems
+            .compactMap { $0 as? NSExtensionItem }
+            .flatMap { $0.attachments ?? [] }
+        guard attachments.count == 1, let provider = attachments.first else {
+            stage = .failed("Select one photo in Photos and try again.")
+            return
+        }
+
+        let workspace = NSWorkspace.shared
+        guard let whatsapp = workspace.urlForApplication(withBundleIdentifier: "net.whatsapp.WhatsApp") else {
+            stage = .failed("Install WhatsApp Desktop, then try again.")
+            return
+        }
+
+        stage = .preparing
+        transfer = Task {
+            defer { transfer = nil }
+            var file: URL?
+            do {
+                let prepared = try await PhotoAttachment.prepare(from: provider, in: attachmentDirectory())
+                file = prepared
+                try Task.checkCancellation()
+                stage = .opening
+
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.addsToRecentItems = false
+                configuration.promptsUserIfNeeded = false
+                try await workspace.open([prepared], withApplicationAt: whatsapp, configuration: configuration)
+                context.completeRequest(returningItems: [], completionHandler: nil)
+            } catch {
+                if let file { try? FileManager.default.removeItem(at: file) }
+                guard !Task.isCancelled else { return }
+                if let photoError = error as? PhotoAttachment.PhotoError {
+                    stage = .failed(photoError.localizedDescription)
+                } else {
+                    stage = .failed("Couldn’t open the photo in WhatsApp. Try again.")
+                }
+            }
+        }
+    }
+
+    private func cancel() {
+        transfer?.cancel()
+        context()?.cancelRequest(withError: CocoaError(.userCancelled))
+    }
+
+    private func attachmentDirectory() throws -> URL {
+        let directory = URL.cachesDirectory.appendingPathComponent("WhatsShareAttachments", isDirectory: true)
+        let files = FileManager.default
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        // Launch Services can deliver the file asynchronously. Keep recent handoffs available.
+        let cutoff = Date.now.addingTimeInterval(-24 * 60 * 60)
+        let previous = (try? files.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
+        )) ?? []
+        for file in previous {
+            if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+               date < cutoff {
+                try? files.removeItem(at: file)
+            }
+        }
+        return directory
+    }
 }
